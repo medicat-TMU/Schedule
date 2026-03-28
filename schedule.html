@@ -1,0 +1,1427 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>行程管理 | Schedule Manager</title>
+<style>
+:root {
+    --primary: #1a237e;
+    --accent: #3949ab;
+    --sky: #e8eaf6;
+    --bg: #f5f7fa;
+    --border: #ddd;
+    --text: #333;
+    --sunday: #c62828;
+    --saturday: #1565c0;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', Microsoft JhengHei, sans-serif; background: var(--bg); color: var(--text); }
+
+/* ── Layout ── */
+.app { display: flex; height: 100vh; overflow: hidden; }
+.sidebar {
+    width: 320px; min-width: 280px; background: white;
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    box-shadow: 2px 0 8px rgba(0,0,0,0.06);
+}
+.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── Sidebar header ── */
+.sidebar-header {
+    background: var(--primary); color: white;
+    padding: 18px 20px; font-size: 16px; font-weight: 700;
+    display: flex; align-items: center; gap: 8px;
+}
+
+/* ── Form ── */
+.form-area { padding: 16px; border-bottom: 1px solid var(--border); overflow-y: auto; }
+.form-group { margin-bottom: 12px; }
+.form-group label { display: block; font-size: 11px; font-weight: 700; color: #666; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+.form-group input, .form-group select, .form-group textarea {
+    width: 100%; padding: 8px 10px; border: 1px solid var(--border);
+    border-radius: 6px; font-size: 13px; color: var(--text);
+    transition: border-color 0.2s;
+}
+.form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+    outline: none; border-color: var(--accent);
+}
+.form-group textarea { resize: vertical; min-height: 56px; }
+.time-row { display: flex; gap: 8px; }
+.time-row .form-group { flex: 1; }
+.color-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.color-dot {
+    width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
+    border: 2px solid transparent; transition: transform 0.15s;
+}
+.color-dot:hover { transform: scale(1.2); }
+.color-dot.active { border-color: #333; transform: scale(1.15); }
+.btn-add {
+    width: 100%; padding: 10px; background: var(--primary); color: white;
+    border: none; border-radius: 6px; font-size: 14px; font-weight: 700;
+    cursor: pointer; transition: background 0.2s; margin-top: 4px;
+}
+.btn-add:hover { background: var(--accent); }
+
+/* ── Event list ── */
+.event-list { flex: 1; overflow-y: auto; padding: 12px 16px; }
+.event-list-title { font-size: 11px; font-weight: 700; color: #888; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
+.event-item {
+    display: flex; align-items: flex-start; gap: 8px;
+    padding: 8px 10px; border-radius: 8px; margin-bottom: 6px;
+    background: #fafafa; border: 1px solid var(--border);
+    cursor: pointer; transition: box-shadow 0.15s;
+}
+.event-item:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+.event-color-bar { width: 4px; border-radius: 2px; align-self: stretch; flex-shrink: 0; }
+.event-item-info { flex: 1; min-width: 0; }
+.event-item-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.event-item-meta { font-size: 11px; color: #888; margin-top: 2px; }
+.btn-del { background: none; border: none; color: #bbb; cursor: pointer; font-size: 14px; padding: 2px 4px; flex-shrink: 0; }
+.btn-del:hover { color: #c62828; }
+
+/* ── Top bar ── */
+.topbar {
+    background: white; border-bottom: 1px solid var(--border);
+    padding: 12px 20px; display: flex; align-items: center; gap: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+}
+.topbar h2 { font-size: 16px; color: var(--primary); flex: 1; }
+.nav-btn {
+    background: var(--sky); border: none; border-radius: 6px;
+    padding: 6px 14px; cursor: pointer; font-size: 13px; font-weight: 600;
+    color: var(--primary); transition: background 0.2s;
+}
+.nav-btn:hover { background: #c5cae9; }
+.today-btn {
+    background: var(--primary); color: white;
+    border: none; border-radius: 6px; padding: 6px 14px;
+    cursor: pointer; font-size: 13px; font-weight: 600;
+}
+
+/* ── View switcher ── */
+.view-switcher { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; flex-shrink: 0; }
+.view-btn {
+    background: white; border: none; padding: 6px 14px;
+    font-size: 13px; font-weight: 600; color: #666;
+    cursor: pointer; transition: background 0.15s, color 0.15s;
+    border-right: 1px solid var(--border);
+}
+.view-btn:last-child { border-right: none; }
+.view-btn.active { background: var(--primary); color: white; }
+.view-btn:hover:not(.active) { background: var(--sky); color: var(--primary); }
+
+/* ── Month grid ── */
+.month-grid { flex: 1; overflow: auto; display: flex; flex-direction: column; }
+.month-row { display: grid; grid-template-columns: repeat(7, 1fr); flex: 1; min-height: 100px; }
+.month-cell {
+    border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    padding: 4px; min-height: 90px; position: relative; overflow: hidden;
+}
+.month-cell:nth-child(7n) { border-right: none; }
+.month-cell.other-month { background: #fafafa; }
+.month-cell.today-cell { background: #e8eaf6; }
+.month-date {
+    font-size: 12px; font-weight: 700; width: 22px; height: 22px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 50%; margin-bottom: 2px;
+}
+.month-cell.today-cell .month-date { background: var(--primary); color: white; }
+.month-cell.sunday .month-date { color: var(--sunday); }
+.month-cell.saturday .month-date { color: var(--saturday); }
+.month-event {
+    font-size: 10px; font-weight: 600; color: white;
+    border-radius: 3px; padding: 1px 4px; margin-bottom: 1px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    cursor: pointer; display: block;
+}
+.month-more { font-size: 10px; color: #888; padding: 1px 4px; cursor: pointer; }
+.month-header-row {
+    display: grid; grid-template-columns: repeat(7, 1fr);
+    border-bottom: 1px solid var(--border); background: white;
+    position: sticky; top: 0; z-index: 10;
+}
+.month-header-cell {
+    text-align: center; padding: 6px 4px; font-size: 12px;
+    font-weight: 700; border-right: 1px solid var(--border);
+}
+.month-header-cell:last-child { border-right: none; }
+.month-header-cell.sunday { color: var(--sunday); }
+.month-header-cell.saturday { color: var(--saturday); }
+
+/* ── Week grid ── */
+.week-grid { flex: 1; overflow: auto; }
+.grid-wrap { display: flex; flex-direction: column; min-height: 100%; }
+
+.day-headers {
+    display: grid; grid-template-columns: 52px repeat(7, 1fr);
+    border-bottom: 1px solid var(--border);
+    background: white; position: sticky; top: 0; z-index: 10;
+}
+.day-header {
+    padding: 8px 4px; text-align: center; font-size: 12px;
+    border-left: 1px solid var(--border);
+}
+.day-header .dow { font-weight: 700; font-size: 13px; }
+.day-header .date-num {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; border-radius: 50%; font-size: 14px; font-weight: 700; margin-top: 2px;
+}
+.day-header.today .date-num { background: var(--primary); color: white; }
+.day-header.sunday .dow { color: var(--sunday); }
+.day-header.saturday .dow { color: var(--saturday); }
+.day-header.sunday .date-num { color: var(--sunday); }
+.day-header.saturday .date-num { color: var(--saturday); }
+
+.time-grid {
+    display: grid; grid-template-columns: 52px repeat(7, 1fr);
+    flex: 1;
+}
+.time-col { position: relative; }
+.time-slot {
+    height: 48px; border-bottom: 1px solid #f0f0f0;
+    font-size: 10px; color: #aaa; text-align: right;
+    padding-right: 6px; padding-top: 2px; position: relative;
+}
+.time-slot.hour { border-bottom-color: #e0e0e0; }
+
+.day-col {
+    border-left: 1px solid var(--border);
+    position: relative;
+}
+.day-col .time-slot { border-bottom: 1px solid #f0f0f0; }
+.day-col .time-slot.hour { border-bottom-color: #e0e0e0; }
+
+.event-block {
+    position: absolute; left: 2px; right: 2px;
+    border-radius: 5px; padding: 2px 5px;
+    font-size: 11px; font-weight: 600; color: white;
+    overflow: hidden; cursor: pointer; z-index: 5;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    transition: opacity 0.15s;
+    line-height: 1.3;
+}
+.event-block:hover { opacity: 0.85; }
+.event-block .eb-time { font-size: 10px; font-weight: 400; opacity: 0.9; }
+
+/* ── All-day row ── */
+.allday-row {
+    display: grid; grid-template-columns: 52px repeat(7, 1fr);
+    border-bottom: 1px solid var(--border); min-height: 28px;
+    background: white;
+}
+.allday-label { font-size: 10px; color: #aaa; text-align: right; padding: 6px 6px 0 0; }
+.allday-cell { border-left: 1px solid var(--border); padding: 2px; }
+.allday-event {
+    border-radius: 3px; padding: 1px 5px; font-size: 11px;
+    font-weight: 600; color: white; margin-bottom: 1px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+/* ── Current time line ── */
+.now-line {
+    position: absolute; left: 0; right: 0; height: 2px;
+    background: #e53935; z-index: 8; pointer-events: none;
+}
+.now-dot {
+    position: absolute; left: -4px; top: -4px;
+    width: 10px; height: 10px; border-radius: 50%; background: #e53935;
+}
+
+/* ── Modal ── */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 100; align-items: center; justify-content: center; }
+.modal-overlay.active { display: flex; }
+.modal { background: white; border-radius: 12px; padding: 24px; max-width: 360px; width: 90%; box-shadow: 0 8px 32px rgba(0,0,0,0.2); }
+.modal h3 { color: var(--primary); margin-bottom: 16px; font-size: 16px; }
+.modal-info { font-size: 13px; line-height: 1.8; color: #444; }
+.modal-info strong { color: var(--primary); }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+.btn-close-modal { background: #eee; border: none; border-radius: 6px; padding: 8px 16px; cursor: pointer; font-size: 13px; }
+.btn-edit-modal { background: var(--accent); color: white; border: none; border-radius: 6px; padding: 8px 16px; cursor: pointer; font-size: 13px; font-weight: 700; }
+.btn-del-modal { background: #c62828; color: white; border: none; border-radius: 6px; padding: 8px 16px; cursor: pointer; font-size: 13px; font-weight: 700; }
+
+/* ── Outlook button in modal ── */
+.btn-outlook {
+    background: #0078d4; color: white; border: none;
+    border-radius: 6px; padding: 8px 14px; cursor: pointer;
+    font-size: 13px; font-weight: 700; display: inline-flex;
+    align-items: center; gap: 6px;
+}
+.btn-outlook:hover { background: #106ebe; }
+.btn-ics {
+    background: #107c10; color: white; border: none;
+    border-radius: 6px; padding: 8px 14px; cursor: pointer;
+    font-size: 13px; font-weight: 700; display: inline-flex;
+    align-items: center; gap: 6px;
+}
+.btn-ics:hover { background: #0b5e0b; }
+
+/* ── Import panel ── */
+.import-bar {
+    background: #f3e5f5; border-bottom: 1px solid #ce93d8;
+    padding: 10px 16px; display: flex; gap: 8px; align-items: center;
+    flex-wrap: wrap;
+}
+.import-bar span { font-size: 12px; font-weight: 700; color: #6a1b9a; white-space: nowrap; }
+.btn-import {
+    background: #7b1fa2; color: white; border: none;
+    border-radius: 16px; padding: 6px 14px; font-size: 12px;
+    font-weight: 700; cursor: pointer; white-space: nowrap;
+    transition: background 0.2s; display: inline-flex; align-items: center; gap: 5px;
+}
+.btn-import:hover { background: #6a1b9a; }
+.btn-import.green { background: #2e7d32; }
+.btn-import.green:hover { background: #1b5e20; }
+input[type=file].hidden-file { display: none; }
+
+/* ── Import result modal ── */
+.import-modal { max-width: 520px; max-height: 80vh; overflow-y: auto; }
+.import-item {
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; margin-bottom: 8px; background: #fafafa;
+    display: flex; align-items: flex-start; gap: 10px;
+}
+.import-item input[type=checkbox] { margin-top: 3px; flex-shrink: 0; accent-color: var(--primary); }
+.import-item-info { flex: 1; font-size: 13px; line-height: 1.6; }
+.import-item-info strong { color: var(--primary); }
+.import-item-info small { color: #888; }
+.ocr-status { font-size: 11px; color: #888; padding: 4px 16px 8px; background: #f3e5f5; }
+.ocr-progress { height: 3px; background: #ce93d8; border-radius: 2px; margin: 0 16px 6px; transition: width 0.3s; }
+
+@media (max-width: 700px) {
+    .app { flex-direction: column; height: auto; }
+    .sidebar { width: 100%; min-width: unset; border-right: none; border-bottom: 1px solid var(--border); }
+    .main { height: 600px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- ── Sidebar ── -->
+<div class="sidebar">
+    <div class="sidebar-header">📅 行程管理</div>
+
+    <!-- Import bar -->
+    <div class="import-bar">
+        <button class="btn-import green" onclick="document.getElementById('icsFileInput').click()">
+            📅 ICS 檔案
+        </button>
+        <button class="btn-import" onclick="document.getElementById('imgFileInput').click()">
+            🖼️ 圖片辨識
+        </button>
+        <button class="btn-import" style="background:#c62828;" onclick="document.getElementById('pdfFileInput').click()">
+            📄 PDF 讀取
+        </button>
+        <input type="file" id="icsFileInput" class="hidden-file" accept=".ics,.ical" onchange="importICS(this)">
+        <input type="file" id="imgFileInput" class="hidden-file" accept="image/*" onchange="importImage(this)">
+        <input type="file" id="pdfFileInput" class="hidden-file" accept=".pdf" onchange="importPDF(this)">
+    </div>
+    <div class="ocr-progress" id="ocrProgress" style="width:0%"></div>
+    <div class="ocr-status" id="ocrStatus" style="display:none"></div>
+
+    <div class="form-area">
+        <div class="form-group">
+            <label>事件名稱 Event</label>
+            <input type="text" id="evtName" placeholder="輸入事件名稱">
+        </div>
+        <div class="form-group">
+            <label>地點 Location</label>
+            <input type="text" id="evtLocation" placeholder="輸入地點（選填）">
+        </div>
+        <div class="form-group">
+            <label>日期 Date</label>
+            <input type="date" id="evtDate">
+        </div>
+        <div class="time-row">
+            <div class="form-group">
+                <label>開始 Start</label>
+                <input type="time" id="evtStart" value="09:00">
+            </div>
+            <div class="form-group">
+                <label>結束 End</label>
+                <input type="time" id="evtEnd" value="10:00">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>備註 Note</label>
+            <textarea id="evtNote" placeholder="備註（選填）"></textarea>
+        </div>
+        <div class="form-group">
+            <label>顏色 Color</label>
+            <div class="color-row" id="colorRow"></div>
+        </div>
+        <button class="btn-add" onclick="addEvent()">＋ 新增行程</button>
+    </div>
+
+    <div class="event-list">
+        <div class="event-list-title">本週行程</div>
+        <div id="eventList"></div>
+    </div>
+</div>
+
+<!-- ── Main calendar ── -->
+<div class="main">
+    <div class="topbar">
+        <button class="nav-btn" id="prevBtn" onclick="navigate(-1)">&#8249; 上一</button>
+        <button class="today-btn" onclick="goToday()">今天</button>
+        <button class="nav-btn" id="nextBtn" onclick="navigate(1)">下一 &#8250;</button>
+        <h2 id="periodLabel" style="flex:1;text-align:center;"></h2>
+        <div class="view-switcher">
+            <button class="view-btn active" id="vbDay"   onclick="setView('day')">日</button>
+            <button class="view-btn"        id="vbWeek"  onclick="setView('week')">週</button>
+            <button class="view-btn"        id="vbMonth" onclick="setView('month')">月</button>
+        </div>
+        <button class="btn-ics" onclick="exportCurrentICS()" style="font-size:12px;padding:6px 12px;">📥 匯出</button>
+    </div>
+    <div class="week-grid" id="weekGrid"></div>
+</div>
+
+</div>
+
+<!-- Import preview modal -->
+<div class="modal-overlay" id="importModalOverlay">
+    <div class="modal import-modal">
+        <h3 id="importModalTitle">📂 匯入行程</h3>
+        <div id="importModalBody"></div>
+        <div class="modal-actions">
+            <button class="btn-close-modal" onclick="closeImportModal()">取消</button>
+            <button class="btn-confirm" onclick="confirmImport()" style="background:var(--primary);color:white;border:none;border-radius:6px;padding:8px 20px;cursor:pointer;font-size:13px;font-weight:700;">
+                ✅ 匯入選取項目
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Event detail modal -->
+<div class="modal-overlay" id="modalOverlay">
+    <div class="modal">
+        <h3 id="modalTitle"></h3>
+        <div class="modal-info" id="modalBody"></div>
+        <div class="modal-actions">
+            <button class="btn-del-modal" onclick="deleteFromModal()">🗑 刪除</button>
+            <button class="btn-edit-modal" onclick="editFromModal()">✏️ 編輯</button>
+            <button class="btn-ics" onclick="exportICS(modalEventId)">📥 匯出 .ics</button>
+            <button class="btn-outlook" onclick="openOutlook(modalEventId)">📧 加入 Outlook</button>
+            <button class="btn-close-modal" onclick="closeModal()">關閉</button>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script>
+// ── State ──
+let events = JSON.parse(localStorage.getItem('scheduleEvents') || '[]');
+let selectedColor = '#3949ab';
+let modalEventId = null;
+
+// ── Helpers (must be defined before state that calls them) ──
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2); }
+
+// Use local date (not UTC) to avoid timezone shift bugs
+function toDateStr(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+
+function getWeekStart(d) {
+    if (!d || isNaN(d)) d = new Date();
+    const dt = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    dt.setDate(dt.getDate() - dt.getDay());
+    return dt;
+}
+
+function addDays(d, n) {
+    if (!d || isNaN(d)) d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+}
+
+function timeToMin(t) { const [h,m] = t.split(':').map(Number); return h*60+m; }
+function save() { localStorage.setItem('scheduleEvents', JSON.stringify(events)); }
+
+let currentWeekStart = getWeekStart(new Date());
+
+const COLORS = ['#3949ab','#00897b','#e53935','#f57c00','#8e24aa','#039be5','#43a047','#6d4c41','#546e7a','#d81b60'];
+const DAYS_ZH = ['日','一','二','三','四','五','六'];
+const SLOT_H = 48; // px per 30min
+const HOURS = 24;
+
+// ── ICS / Outlook export ──
+// ICS with TZID for Asia/Taipei — Outlook reads local time correctly
+function toICSDate(dateStr, timeStr) {
+    // YYYYMMDDTHHMMSS — used with TZID so no Z suffix
+    return dateStr.replace(/-/g,'') + 'T' + timeStr.replace(':','') + '00';
+}
+
+const ICS_TZBLOCK = [
+    'BEGIN:VTIMEZONE',
+    'TZID:Asia/Taipei',
+    'BEGIN:STANDARD',
+    'DTSTART:19700101T000000',
+    'TZOFFSETFROM:+0800',
+    'TZOFFSETTO:+0800',
+    'TZNAME:CST',
+    'END:STANDARD',
+    'END:VTIMEZONE'
+].join('\r\n');
+
+function buildICS(ev) {
+    const uid_str = ev.id + '@schedule-manager';
+    const now = new Date().toISOString().replace(/[-:]/g,'').slice(0,15) + 'Z';
+    const dtstart = toICSDate(ev.date, ev.start);
+    const dtend   = toICSDate(ev.date, ev.end);
+    return [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Schedule Manager//ZH',
+        'CALSCALE:GREGORIAN',
+        'METHOD:PUBLISH',
+        ICS_TZBLOCK,
+        'BEGIN:VEVENT',
+        `UID:${uid_str}`,
+        `DTSTAMP:${now}`,
+        `DTSTART;TZID=Asia/Taipei:${dtstart}`,
+        `DTEND;TZID=Asia/Taipei:${dtend}`,
+        `SUMMARY:${ev.name}`,
+        ev.location ? `LOCATION:${ev.location}` : '',
+        ev.note     ? `DESCRIPTION:${ev.note.replace(/\n/g,'\\n')}` : '',
+        'END:VEVENT',
+        'END:VCALENDAR'
+    ].filter(Boolean).join('\r\n');
+}
+
+function exportICS(id) {
+    const ev = events.find(x => x.id === id);
+    if (!ev) return;
+    const ics = buildICS(ev);
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `${ev.name}.ics`; a.click();
+    URL.revokeObjectURL(url);
+}
+
+function openOutlook(id) {
+    const ev = events.find(x => x.id === id);
+    if (!ev) return;
+    // Get local timezone offset as ±HH:MM string (e.g. "+08:00")
+    const offsetMin = -new Date().getTimezoneOffset();
+    const sign = offsetMin >= 0 ? '+' : '-';
+    const abs = Math.abs(offsetMin);
+    const tzSuffix = `${sign}${String(Math.floor(abs/60)).padStart(2,'0')}:${String(abs%60).padStart(2,'0')}`;
+    // Include timezone offset so Outlook Web interprets local time correctly
+    const start = encodeURIComponent(`${ev.date}T${ev.start}:00${tzSuffix}`);
+    const end   = encodeURIComponent(`${ev.date}T${ev.end}:00${tzSuffix}`);
+    const subj  = encodeURIComponent(ev.name);
+    const loc   = encodeURIComponent(ev.location || '');
+    const body  = encodeURIComponent(ev.note || '');
+    const outlookUrl = `https://outlook.office.com/calendar/0/deeplink/compose?subject=${subj}&startdt=${start}&enddt=${end}&location=${loc}&body=${body}&path=%2Fcalendar%2Faction%2Fcompose&rru=addevent`;
+    window.open(outlookUrl, '_blank');
+}
+
+// Also add "Export all this week" button helper
+function exportWeekICS() {
+    const ws = currentWeekStart;
+    const we = addDays(ws, 6);
+    const wsStr = toDateStr(ws), weStr = toDateStr(we);
+    const week = events.filter(e => e.date >= wsStr && e.date <= weStr);
+    if (week.length === 0) { alert('本週無行程可匯出'); return; }
+
+    const vevents = week.map(ev => {
+        const dtstart = toICSDate(ev.date, ev.start);
+        const dtend   = toICSDate(ev.date, ev.end);
+        const now = new Date().toISOString().replace(/[-:]/g,'').slice(0,15) + 'Z';
+        return [
+            'BEGIN:VEVENT',
+            `UID:${ev.id}@schedule-manager`,
+            `DTSTAMP:${now}`,
+            `DTSTART;TZID=Asia/Taipei:${dtstart}`,
+            `DTEND;TZID=Asia/Taipei:${dtend}`,
+            `SUMMARY:${ev.name}`,
+            ev.location ? `LOCATION:${ev.location}` : '',
+            ev.note     ? `DESCRIPTION:${ev.note.replace(/\n/g,'\\n')}` : '',
+            'END:VEVENT'
+        ].filter(Boolean).join('\r\n');
+    }).join('\r\n');
+
+    const ics = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Schedule Manager//ZH\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\n${ICS_TZBLOCK}\r\n${vevents}\r\nEND:VCALENDAR`;
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `本週行程_${wsStr}.ics`; a.click();
+    URL.revokeObjectURL(url);
+}
+
+// ── ICS Import ──
+function importICS(input) {
+    const file = input.files[0];
+    if (!file) return;
+    input.value = '';
+    const reader = new FileReader();
+    reader.onload = e => {
+        const text = e.target.result;
+        const parsed = parseICSText(text);
+        if (parsed.length === 0) { alert('找不到可匯入的行程，請確認 ICS 格式正確'); return; }
+        showImportModal('📅 ICS 匯入 — 選擇要加入的行程', parsed);
+    };
+    reader.readAsText(file, 'UTF-8');
+}
+
+function parseICSText(text) {
+    // Unfold lines (RFC 5545: lines ending with CRLF + whitespace are continuations)
+    const unfolded = text.replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '');
+    const lines = unfolded.split(/\r\n|\n|\r/);
+    const results = [];
+    let inEvent = false, cur = {};
+
+    for (const raw of lines) {
+        const line = raw.trim();
+        if (line === 'BEGIN:VEVENT') { inEvent = true; cur = {}; continue; }
+        if (line === 'END:VEVENT') {
+            inEvent = false;
+            if (cur.date && cur.start && cur.end && cur.name) results.push({ ...cur, id: uid(), color: selectedColor });
+            continue;
+        }
+        if (!inEvent) continue;
+
+        // Parse property;params:value
+        const colon = line.indexOf(':');
+        if (colon < 0) continue;
+        const propFull = line.slice(0, colon).toUpperCase();
+        const val = line.slice(colon + 1).trim();
+        const prop = propFull.split(';')[0];
+
+        if (prop === 'SUMMARY') {
+            cur.name = val.replace(/\\n/g, ' ').replace(/\\,/g, ',').replace(/\\\\/g, '\\');
+        } else if (prop === 'LOCATION') {
+            cur.location = val.replace(/\\n/g, ' ').replace(/\\,/g, ',');
+        } else if (prop === 'DESCRIPTION') {
+            cur.note = val.replace(/\\n/g, '\n').replace(/\\,/g, ',');
+        } else if (prop === 'DTSTART') {
+            const dt = parseICSDateTime(val);
+            if (dt) { cur.date = dt.date; cur.start = dt.time; }
+        } else if (prop === 'DTEND') {
+            const dt = parseICSDateTime(val);
+            if (dt) cur.end = dt.time;
+        }
+    }
+    return results;
+}
+
+function parseICSDateTime(val) {
+    // Formats: 20260415T090000Z  20260415T090000  20260415 (date only)
+    const m = val.replace(/Z$/, '').match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/);
+    if (!m) return null;
+    const date = `${m[1]}-${m[2]}-${m[3]}`;
+    const time = m[4] ? `${m[4]}:${m[5]}` : '00:00';
+    return { date, time };
+}
+
+// ── PDF Import ──
+async function importPDF(input) {
+    const file = input.files[0];
+    if (!file) return;
+    input.value = '';
+
+    const status = document.getElementById('ocrStatus');
+    const bar    = document.getElementById('ocrProgress');
+    status.style.display = 'block';
+    status.textContent = '📄 正在讀取 PDF...';
+    bar.style.width = '10%';
+
+    try {
+        // Configure PDF.js worker
+        if (typeof pdfjsLib === 'undefined') {
+            throw new Error('PDF.js 尚未載入，請確認網路連線後重試');
+        }
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+            'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        const totalPages = pdf.numPages;
+        let fullText = '';
+
+        for (let i = 1; i <= totalPages; i++) {
+            bar.style.width = (10 + (i / totalPages) * 80) + '%';
+            status.textContent = `📄 讀取第 ${i} / ${totalPages} 頁...`;
+            const page = await pdf.getPage(i);
+            const content = await page.getTextContent();
+            // Join text items, preserving line breaks by checking y-position gaps
+            let lastY = null;
+            const pageLines = [];
+            let currentLine = '';
+            for (const item of content.items) {
+                if (item.str === undefined) continue;
+                const y = item.transform ? item.transform[5] : 0;
+                if (lastY !== null && Math.abs(y - lastY) > 5) {
+                    if (currentLine.trim()) pageLines.push(currentLine.trim());
+                    currentLine = '';
+                }
+                currentLine += item.str;
+                lastY = y;
+            }
+            if (currentLine.trim()) pageLines.push(currentLine.trim());
+            fullText += pageLines.join('\n') + '\n';
+        }
+
+        bar.style.width = '95%';
+        status.textContent = '🔍 解析行程中...';
+
+        const lines = fullText.split('\n').map(l => l.trim()).filter(l => l.length > 2);
+        const today = new Date();
+        const candidates = extractScheduleFromOCR(lines, fullText);
+
+        bar.style.width = '100%';
+        setTimeout(() => { bar.style.width = '0%'; status.style.display = 'none'; }, 1200);
+
+        if (candidates.length === 0) {
+            // Show raw text preview so user can see what was extracted
+            const preview = fullText.slice(0, 500).replace(/\n/g, ' ');
+            alert(`⚠️ 未能自動識別行程結構。\n\nPDF 擷取內容（前500字）：\n${preview}\n\n請手動填入表單。`);
+            return;
+        }
+
+        showImportModal(`📄 PDF 匯入 — 找到 ${candidates.length} 筆行程`, candidates);
+
+    } catch (err) {
+        bar.style.width = '0%';
+        status.style.display = 'none';
+        console.error(err);
+        alert('PDF 讀取失敗：' + err.message);
+    }
+}
+
+// ── Image OCR Import ──
+async function importImage(input) {
+    const file = input.files[0];
+    if (!file) return;
+    input.value = '';
+
+    const status = document.getElementById('ocrStatus');
+    const bar = document.getElementById('ocrProgress');
+    status.style.display = 'block';
+    status.textContent = '🔍 正在載入 OCR 引擎...';
+    bar.style.width = '5%';
+
+    try {
+        const worker = await Tesseract.createWorker(['chi_tra', 'chi_sim', 'eng'], 1, {
+            logger: m => {
+                if (m.status === 'recognizing text') {
+                    bar.style.width = (5 + m.progress * 90) + '%';
+                    status.textContent = `🔍 辨識中... ${Math.round(m.progress * 100)}%`;
+                }
+            }
+        });
+
+        const { data: { text } } = await worker.recognize(file);
+        await worker.terminate();
+
+        bar.style.width = '100%';
+        status.textContent = '✅ 辨識完成，正在解析行程...';
+
+        // Split OCR text into lines and try to parse each as an event
+        const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 3);
+        const parsed = [];
+
+        // Try to find structured schedule blocks (date + time + name patterns)
+        const fullText = lines.join(' ');
+        const candidates = extractScheduleFromOCR(lines, fullText);
+
+        setTimeout(() => {
+            bar.style.width = '0%';
+            status.style.display = 'none';
+        }, 1500);
+
+        if (candidates.length === 0) {
+            // Fallback: show raw OCR text in an alert so user can manually add
+            alert('⚠️ 無法自動識別行程結構，辨識文字：\n\n' + fullText.slice(0, 300) + '\n\n請手動填入表單');
+            return;
+        }
+
+        showImportModal(`🖼️ 圖片辨識 — 找到 ${candidates.length} 筆行程`, candidates);
+
+    } catch (err) {
+        bar.style.width = '0%';
+        status.style.display = 'none';
+        console.error(err);
+        alert('OCR 辨識失敗：' + err.message);
+    }
+}
+
+function extractScheduleFromOCR(lines, fullText) {
+    const results = [];
+    const today = new Date();
+
+    // Pattern: look for lines containing date/time info
+    const dateRe = /(\d{4})[\/\-年](\d{1,2})[\/\-月](\d{1,2})|(\d{1,2})[\/\-月](\d{1,2})/;
+    const timeRe = /(\d{1,2})[:\uff1a點](\d{0,2})/;
+
+    let i = 0;
+    while (i < lines.length) {
+        const line = lines[i];
+        const dateM = line.match(dateRe);
+        const timeM = line.match(timeRe);
+
+        if (dateM || timeM) {
+            // Collect context: this line + next 2 lines
+            const block = lines.slice(i, i + 3).join(' ');
+            // Use NLP parser logic inline
+            const parsed = parseTextToEvent(block, today);
+            if (parsed) {
+                results.push({ ...parsed, id: uid(), color: selectedColor });
+                i += 2; // skip consumed lines
+            }
+        }
+        i++;
+    }
+
+    // If no structured events found, try parsing the whole text as one event
+    if (results.length === 0 && (dateRe.test(fullText) || timeRe.test(fullText))) {
+        const parsed = parseTextToEvent(fullText.slice(0, 300), today);
+        if (parsed) results.push({ ...parsed, id: uid(), color: selectedColor });
+    }
+
+    return results;
+}
+
+// Reuse form-fill logic to parse a text block into an event object
+function parseTextToEvent(text, today) {
+    const origName  = document.getElementById('evtName').value;
+    const origDate  = document.getElementById('evtDate').value;
+    const origStart = document.getElementById('evtStart').value;
+    const origEnd   = document.getElementById('evtEnd').value;
+    const origLoc   = document.getElementById('evtLocation').value;
+
+    // Temporarily hijack the form via a lightweight inline parse
+    // (mirrors parseNLP logic without the UI side-effects)
+    let date = null, startH = null, startM = 0, endH = null, endM = 0, name = '', location = '';
+    let t = text;
+    const now2 = new Date();
+    const td = new Date(now2.getFullYear(), now2.getMonth(), now2.getDate());
+    let m;
+    m = t.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+    if (m) { date = new Date(+m[1],+m[2]-1,+m[3]); t = t.slice(0,m.index)+' '+t.slice(m.index+m[0].length); }
+    if (!date) { m = t.match(/(\d{1,2})月(\d{1,2})日?/); if(m){date=new Date(td.getFullYear(),+m[1]-1,+m[2]);t=t.slice(0,m.index)+' '+t.slice(m.index+m[0].length);} }
+    if (!date) date = new Date(td);
+    const aMap = {'早上':0,'上午':0,'中午':12,'下午':12,'傍晚':12,'晚上':12,'凌晨':0,'午後':12};
+    const endRe2 = /[到至]\s*(早上|上午|中午|下午|傍晚|晚上|凌晨|午後)?\s*(\d{1,2})\s*(?:[點点]\s*(半|(\d{1,2})\s*分?)?|:(\d{2}))?(?!\d)/;
+    const em = t.match(endRe2);
+    let endRaw2 = null;
+    if (em) { endRaw2 = em[0].replace(/^[到至]\s*/,'').trim(); t = t.slice(0,em.index)+' '+t.slice(em.index+em[0].length); }
+    const stRe2 = /(早上|上午|中午|下午|傍晚|晚上|凌晨|午後)?\s*(\d{1,2})\s*(?:[點点]\s*(半|(\d{1,2})\s*分?)?|:(\d{2}))(?!\d)/;
+    const sm = t.match(stRe2);
+    let sOff = 0;
+    if (sm) {
+        const raw1 = sm[0].trim();
+        let r = raw1.match(/^(早上|上午|中午|下午|傍晚|晚上|凌晨|午後)?\s*(\d{1,2})\s*[點点]\s*(半|(\d{1,2})\s*分?)?$/);
+        if (r) { startH=+r[2]; if(r[3]==='半')startM=30;else if(r[4])startM=+r[4]; sOff=r[1]!=null?(aMap[r[1]]||0):0; if(sOff===12&&startH<12)startH+=12; }
+        else { r=raw1.match(/^(早上|上午|中午|下午|傍晚|晚上|凌晨|午後)?\s*(\d{1,2}):(\d{2})$/); if(r){startH=+r[2];startM=+r[3];sOff=r[1]!=null?(aMap[r[1]]||0):0;if(sOff===12&&startH<12)startH+=12;} }
+        t = t.slice(0,sm.index)+' '+t.slice(sm.index+sm[0].length);
+    }
+    if (endRaw2) {
+        let r = endRaw2.match(/^(早上|上午|中午|下午|傍晚|晚上|凌晨|午後)?\s*(\d{1,2})\s*[點点]\s*(半|(\d{1,2})\s*分?)?$/);
+        if (r) { endH=+r[2]; if(r[3]==='半')endM=30;else if(r[4])endM=+r[4]; const off=r[1]!=null?(aMap[r[1]]||0):(sOff||0); if(off===12&&endH<12)endH+=12; }
+        else { r=endRaw2.match(/^(\d{1,2}):(\d{2})$/); if(r){endH=+r[1];endM=+r[2];if(sOff===12&&endH<12)endH+=12;} }
+    }
+    if (startH===null){startH=9;startM=0;}
+    if (endH===null){endH=startH+1;endM=startM;}
+    const lm = t.match(/(?:在|地點\s*[：:])([^\s，,。、\d]+)/);
+    if (lm) { location=lm[1]; t=t.slice(0,lm.index)+' '+t.slice(lm.index+lm[0].length); }
+    name = t.replace(/\s+/g,' ').trim().replace(/^[\s，,。、]+|[\s，,。、]+$/g,'') || '';
+
+    // Restore form
+    document.getElementById('evtName').value  = origName;
+    document.getElementById('evtDate').value  = origDate;
+    document.getElementById('evtStart').value = origStart;
+    document.getElementById('evtEnd').value   = origEnd;
+    document.getElementById('evtLocation').value = origLoc;
+
+    if (!name) return null;
+    const pad = n => String(n).padStart(2,'0');
+    return { name, date: toDateStr(date), start:`${pad(startH)}:${pad(startM)}`, end:`${pad(endH)}:${pad(endM)}`, location, note:'' };
+}
+
+// ── Import modal ──
+let pendingImports = [];
+
+function showImportModal(title, items) {
+    pendingImports = items;
+    document.getElementById('importModalTitle').textContent = title;
+    document.getElementById('importModalBody').innerHTML = items.map((ev, i) => `
+        <div class="import-item">
+            <input type="checkbox" id="imp_${i}" checked>
+            <div class="import-item-info">
+                <strong>${ev.name}</strong><br>
+                📅 ${ev.date} &nbsp; 🕐 ${ev.start} – ${ev.end}
+                ${ev.location ? `<br>📍 <small>${ev.location}</small>` : ''}
+                ${ev.note ? `<br>📝 <small>${ev.note.slice(0,60)}${ev.note.length>60?'…':''}</small>` : ''}
+            </div>
+        </div>
+    `).join('');
+    document.getElementById('importModalOverlay').classList.add('active');
+}
+
+function closeImportModal() {
+    document.getElementById('importModalOverlay').classList.remove('active');
+    pendingImports = [];
+}
+
+function confirmImport() {
+    let count = 0;
+    pendingImports.forEach((ev, i) => {
+        if (document.getElementById(`imp_${i}`)?.checked) {
+            // Avoid duplicate IDs
+            if (!events.find(e => e.id === ev.id)) {
+                events.push(ev);
+                count++;
+            }
+        }
+    });
+    save();
+    closeImportModal();
+    render();
+    if (count > 0) {
+        // Jump to first imported event's week
+        const first = pendingImports.find((ev, i) => document.getElementById(`imp_${i}`)?.checked);
+        // pendingImports already cleared, use events
+    }
+    alert(`✅ 已匯入 ${count} 筆行程`);
+}
+
+document.getElementById('importModalOverlay').addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeImportModal();
+});
+
+// ── Init ──
+function init() {
+    // color picker
+    const cr = document.getElementById('colorRow');
+    COLORS.forEach(c => {
+        const d = document.createElement('div');
+        d.className = 'color-dot' + (c === selectedColor ? ' active' : '');
+        d.style.background = c;
+        d.dataset.color = c;
+        d.onclick = () => {
+            selectedColor = c;
+            document.querySelectorAll('.color-dot').forEach(x => x.classList.remove('active'));
+            d.classList.add('active');
+        };
+        cr.appendChild(d);
+    });
+
+    // default date = today
+    document.getElementById('evtDate').value = toDateStr(new Date());
+
+    render();
+    setInterval(renderNowLine, 60000);
+}
+
+// ── Add/Update event ──
+let editingEventId = null;
+
+function addEvent() {
+    const name = document.getElementById('evtName').value.trim();
+    const date = document.getElementById('evtDate').value;
+    const start = document.getElementById('evtStart').value;
+    const end = document.getElementById('evtEnd').value;
+    if (!name) { alert('請輸入事件名稱'); return; }
+    if (!date) { alert('請選擇日期'); return; }
+    if (start >= end) { alert('結束時間必須晚於開始時間'); return; }
+
+    if (editingEventId) {
+        // Update existing
+        const idx = events.findIndex(e => e.id === editingEventId);
+        if (idx !== -1) {
+            events[idx] = {
+                ...events[idx],
+                name, date, start, end,
+                location: document.getElementById('evtLocation').value.trim(),
+                note: document.getElementById('evtNote').value.trim(),
+                color: selectedColor
+            };
+        }
+        editingEventId = null;
+        document.querySelector('.btn-add').textContent = '＋ 新增行程';
+    } else {
+        // Create new
+        events.push({
+            id: uid(),
+            name, date, start, end,
+            location: document.getElementById('evtLocation').value.trim(),
+            note: document.getElementById('evtNote').value.trim(),
+            color: selectedColor
+        });
+    }
+    save();
+
+    // reset form
+    document.getElementById('evtName').value = '';
+    document.getElementById('evtLocation').value = '';
+    document.getElementById('evtNote').value = '';
+    document.getElementById('evtDate').value = toDateStr(new Date());
+    document.getElementById('evtStart').value = '09:00';
+    document.getElementById('evtEnd').value = '10:00';
+
+    // jump to that week
+    if (date) {
+        // Use a safe way to parse the date string (YYYY-MM-DD)
+        const parts = date.split('-');
+        if (parts.length === 3) {
+            const jumpDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+            if (!isNaN(jumpDate)) currentWeekStart = getWeekStart(jumpDate);
+        }
+    }
+    render();
+    renderSidebar();
+}
+
+function editEvent(id) {
+    const e = events.find(x => x.id === id);
+    if (!e) return;
+    editingEventId = id;
+
+    document.getElementById('evtName').value = e.name;
+    document.getElementById('evtLocation').value = e.location || '';
+    document.getElementById('evtNote').value = e.note || '';
+    document.getElementById('evtDate').value = e.date;
+    document.getElementById('evtStart').value = e.start;
+    document.getElementById('evtEnd').value = e.end;
+
+    // set color
+    selectedColor = e.color;
+    document.querySelectorAll('.color-dot').forEach(dot => {
+        dot.classList.toggle('active', dot.dataset.color === e.color);
+    });
+
+    document.querySelector('.btn-add').textContent = '💾 儲存修改';
+    window.scrollTo({ top: 0, behavior: 'smooth' }); // Scroll to form
+}
+
+function editFromModal() {
+    if (modalEventId) {
+        const id = modalEventId;
+        closeModal();
+        editEvent(id);
+    }
+}
+
+// ── Delete ──
+function deleteEvent(id) {
+    events = events.filter(e => e.id !== id);
+    if (editingEventId === id) {
+        editingEventId = null;
+        document.querySelector('.btn-add').textContent = '＋ 新增行程';
+    }
+    save(); render(); renderSidebar();
+}
+function deleteFromModal() {
+    if (modalEventId) { deleteEvent(modalEventId); closeModal(); }
+}
+
+// ── Modal ──
+function openModal(id) {
+    const e = events.find(x => x.id === id);
+    if (!e) return;
+    modalEventId = id;
+    document.getElementById('modalTitle').textContent = e.name;
+    document.getElementById('modalBody').innerHTML = `
+        <strong>📅 日期：</strong>${e.date}<br>
+        <strong>🕐 時間：</strong>${e.start} – ${e.end}<br>
+        ${e.location ? `<strong>📍 地點：</strong>${e.location}<br>` : ''}
+        ${e.note ? `<strong>📝 備註：</strong>${e.note}` : ''}
+    `;
+    document.getElementById('modalOverlay').classList.add('active');
+}
+function closeModal() { document.getElementById('modalOverlay').classList.remove('active'); modalEventId = null; }
+document.getElementById('modalOverlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeModal(); });
+
+// ── Sidebar list ──
+function renderSidebar() {
+    const ws = currentWeekStart;
+    const we = addDays(ws, 6);
+    const wsStr = toDateStr(ws), weStr = toDateStr(we);
+    const week = events.filter(e => e.date >= wsStr && e.date <= weStr)
+        .sort((a,b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+
+    const el = document.getElementById('eventList');
+    if (week.length === 0) { el.innerHTML = '<div style="color:#bbb;font-size:13px;text-align:center;padding:20px 0;">本週無行程</div>'; return; }
+    el.innerHTML = week.map(ev => `
+        <div class="event-item" onclick="openModal('${ev.id}')">
+            <div class="event-color-bar" style="background:${ev.color}"></div>
+            <div class="event-item-info">
+                <div class="event-item-name">${ev.name}</div>
+                <div class="event-item-meta">${ev.date} ${ev.start}–${ev.end}${ev.location ? ' · '+ev.location : ''}</div>
+            </div>
+            <button class="btn-del" onclick="event.stopPropagation();deleteEvent('${ev.id}')" title="刪除">✕</button>
+        </div>
+    `).join('');
+}
+
+// ── Week render ──
+function renderWeek() {
+    const ws = currentWeekStart;
+    const today = toDateStr(new Date());
+    const we = addDays(ws, 6);
+    document.getElementById('periodLabel').textContent =
+        `${ws.getFullYear()} / ${ws.getMonth()+1}/${ws.getDate()} – ${we.getMonth()+1}/${we.getDate()}`;
+    document.getElementById('prevBtn').textContent = '‹ 上週';
+    document.getElementById('nextBtn').textContent = '下週 ›';
+
+    const grid = document.getElementById('weekGrid');
+    grid.innerHTML = '';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'grid-wrap';
+
+    // ── Day headers ──
+    const headers = document.createElement('div');
+    headers.className = 'day-headers';
+    headers.innerHTML = '<div style="border-left:none"></div>';
+    for (let d = 0; d < 7; d++) {
+        const day = addDays(ws, d);
+        const ds = toDateStr(day);
+        const dow = day.getDay();
+        const cls = ['day-header', ds === today ? 'today' : '', dow === 0 ? 'sunday' : dow === 6 ? 'saturday' : ''].filter(Boolean).join(' ');
+        headers.innerHTML += `<div class="${cls}">
+            <div class="dow">${DAYS_ZH[dow]}</div>
+            <div class="date-num">${day.getDate()}</div>
+        </div>`;
+    }
+    wrap.appendChild(headers);
+
+    // ── All-day row ──
+    const alldayRow = document.createElement('div');
+    alldayRow.className = 'allday-row';
+    alldayRow.innerHTML = '<div class="allday-label">整天</div>';
+    for (let d = 0; d < 7; d++) {
+        const ds = toDateStr(addDays(ws, d));
+        const cell = document.createElement('div');
+        cell.className = 'allday-cell';
+        // (all-day events not implemented — placeholder)
+        alldayRow.appendChild(cell);
+    }
+    wrap.appendChild(alldayRow);
+
+    // ── Time grid ──
+    const timeGrid = document.createElement('div');
+    timeGrid.className = 'time-grid';
+
+    // time labels column
+    const timeCol = document.createElement('div');
+    timeCol.className = 'time-col';
+    for (let h = 0; h < HOURS; h++) {
+        for (let half = 0; half < 2; half++) {
+            const slot = document.createElement('div');
+            slot.className = 'time-slot' + (half === 0 ? ' hour' : '');
+            slot.style.height = SLOT_H + 'px';
+            if (half === 0) slot.textContent = `${String(h).padStart(2,'0')}:00`;
+            timeCol.appendChild(slot);
+        }
+    }
+    timeGrid.appendChild(timeCol);
+
+    // day columns
+    for (let d = 0; d < 7; d++) {
+        const day = addDays(ws, d);
+        const ds = toDateStr(day);
+        const col = document.createElement('div');
+        col.className = 'day-col';
+        col.style.position = 'relative';
+
+        // slots background
+        for (let h = 0; h < HOURS; h++) {
+            for (let half = 0; half < 2; half++) {
+                const slot = document.createElement('div');
+                slot.className = 'time-slot' + (half === 0 ? ' hour' : '');
+                slot.style.height = SLOT_H + 'px';
+                col.appendChild(slot);
+            }
+        }
+
+        // events for this day
+        const dayEvts = events.filter(e => e.date === ds)
+            .sort((a,b) => a.start.localeCompare(b.start));
+
+        // simple overlap layout — find how many columns each event needs
+        const placed = [];
+        dayEvts.forEach(evt => {
+            const startMin = timeToMin(evt.start);
+            const endMin   = timeToMin(evt.end);
+            const top    = (startMin / 30) * SLOT_H;
+            const height = Math.max(((endMin - startMin) / 30) * SLOT_H, 24);
+
+            // find first free column slot
+            let colIdx = 0;
+            while (placed.some(p => p.col === colIdx && p.endMin > startMin && p.startMin < endMin)) colIdx++;
+
+            // count total concurrent columns for width calculation
+            const concurrentCols = placed.filter(p => p.endMin > startMin && p.startMin < endMin);
+            const totalCols = concurrentCols.length > 0 ? Math.max(...concurrentCols.map(p => p.col)) + 2 : 1;
+            placed.push({ col: colIdx, startMin, endMin });
+
+            const pct = 100 / totalCols;
+            const leftPct  = colIdx * pct;
+            const rightPct = 100 - (colIdx + 1) * pct;
+
+            const block = document.createElement('div');
+            block.className = 'event-block';
+            block.style.cssText = `top:${top}px;height:${height}px;background:${evt.color};left:calc(${leftPct}% + 2px);right:calc(${rightPct}% + 2px);`;
+            block.innerHTML = `<div class="eb-time">${evt.start}–${evt.end}</div><div>${evt.name}</div>${evt.location ? `<div style="opacity:.8;font-size:10px">📍${evt.location}</div>` : ''}`;
+            block.onclick = () => openModal(evt.id);
+            col.appendChild(block);
+        });
+        _renderEventBlocks(col, ds);
+        if (ds === today) _renderNowLineEl(col);
+
+        timeGrid.appendChild(col);
+    }
+
+    wrap.appendChild(timeGrid);
+    grid.appendChild(wrap);
+
+    // scroll to 8am
+    setTimeout(() => { grid.scrollTop = 8 * 2 * SLOT_H; }, 0);
+
+    renderSidebar();
+}
+
+// ── View state ──
+let currentView = 'week'; // 'day' | 'week' | 'month'
+let currentDate = new Date(); // anchor date for day/month views
+
+function setView(v) {
+    currentView = v;
+    ['day','week','month'].forEach(x => document.getElementById('vb'+x.charAt(0).toUpperCase()+x.slice(1)).classList.toggle('active', x===v));
+    render();
+}
+
+function navigate(dir) {
+    if (currentView === 'day') {
+        currentDate = addDays(currentDate, dir);
+    } else if (currentView === 'week') {
+        currentWeekStart = addDays(currentWeekStart, dir * 7);
+        currentDate = new Date(currentWeekStart);
+    } else {
+        currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + dir, 1);
+        currentWeekStart = getWeekStart(currentDate);
+    }
+    render();
+}
+
+function goToday() {
+    currentDate = new Date();
+    currentWeekStart = getWeekStart(currentDate);
+    render();
+}
+
+function render() {
+    if (currentView === 'day')   renderDay();
+    else if (currentView === 'week')  renderWeek();
+    else renderMonth();
+}
+
+function exportCurrentICS() {
+    if (currentView === 'month') {
+        const y = currentDate.getFullYear(), mo = currentDate.getMonth();
+        const start = toDateStr(new Date(y, mo, 1));
+        const end   = toDateStr(new Date(y, mo+1, 0));
+        exportRangeICS(start, end, `${y}年${mo+1}月行程`);
+    } else {
+        exportWeekICS();
+    }
+}
+
+function exportRangeICS(startStr, endStr, filename) {
+    const range = events.filter(e => e.date >= startStr && e.date <= endStr);
+    if (range.length === 0) { alert('此範圍無行程可匯出'); return; }
+    const vevents = range.map(ev => {
+        const now = new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+        return ['BEGIN:VEVENT',`UID:${ev.id}@schedule-manager`,`DTSTAMP:${now}`,
+            `DTSTART;TZID=Asia/Taipei:${toICSDate(ev.date,ev.start)}`,
+            `DTEND;TZID=Asia/Taipei:${toICSDate(ev.date,ev.end)}`,
+            `SUMMARY:${ev.name}`,
+            ev.location?`LOCATION:${ev.location}`:'',
+            ev.note?`DESCRIPTION:${ev.note.replace(/\n/g,'\\n')}`:'',
+            'END:VEVENT'].filter(Boolean).join('\r\n');
+    }).join('\r\n');
+    const ics = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Schedule Manager//ZH\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\n${ICS_TZBLOCK}\r\n${vevents}\r\nEND:VCALENDAR`;
+    const blob = new Blob([ics],{type:'text/calendar;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download=`${filename}.ics`; a.click();
+    URL.revokeObjectURL(url);
+}
+
+// ── Day view ──
+function renderDay() {
+    const ds = toDateStr(currentDate);
+    const today = toDateStr(new Date());
+    const dow = currentDate.getDay();
+    const dowLabel = ['日','一','二','三','四','五','六'][dow];
+    document.getElementById('periodLabel').textContent =
+        `${currentDate.getFullYear()} / ${currentDate.getMonth()+1}/${currentDate.getDate()} (${dowLabel})`;
+    document.getElementById('prevBtn').textContent = '‹ 昨天';
+    document.getElementById('nextBtn').textContent = '明天 ›';
+
+    const grid = document.getElementById('weekGrid');
+    grid.innerHTML = '';
+    const wrap = document.createElement('div'); wrap.className = 'grid-wrap';
+
+    // header
+    const headers = document.createElement('div'); headers.className = 'day-headers';
+    headers.style.gridTemplateColumns = '52px 1fr';
+    const cls = ['day-header', ds===today?'today':'', dow===0?'sunday':dow===6?'saturday':''].filter(Boolean).join(' ');
+    headers.innerHTML = `<div style="border-left:none"></div><div class="${cls}"><div class="dow">${dowLabel}</div><div class="date-num">${currentDate.getDate()}</div></div>`;
+    wrap.appendChild(headers);
+
+    // time grid
+    const timeGrid = document.createElement('div'); timeGrid.className = 'time-grid';
+    timeGrid.style.gridTemplateColumns = '52px 1fr';
+    const timeCol = document.createElement('div'); timeCol.className = 'time-col';
+    for (let h = 0; h < HOURS; h++) {
+        for (let half = 0; half < 2; half++) {
+            const slot = document.createElement('div');
+            slot.className = 'time-slot'+(half===0?' hour':'');
+            slot.style.height = SLOT_H+'px';
+            if (half===0) slot.textContent = `${String(h).padStart(2,'0')}:00`;
+            timeCol.appendChild(slot);
+        }
+    }
+    timeGrid.appendChild(timeCol);
+
+    const col = document.createElement('div'); col.className = 'day-col'; col.style.position='relative';
+    for (let h = 0; h < HOURS; h++) for (let half = 0; half < 2; half++) {
+        const slot = document.createElement('div');
+        slot.className = 'time-slot'+(half===0?' hour':'');
+        slot.style.height = SLOT_H+'px';
+        col.appendChild(slot);
+    }
+    _renderEventBlocks(col, ds);
+    if (ds === today) _renderNowLineEl(col);
+    timeGrid.appendChild(col);
+    wrap.appendChild(timeGrid);
+    grid.appendChild(wrap);
+    setTimeout(() => { grid.scrollTop = 8*2*SLOT_H; }, 0);
+    renderSidebar();
+}
+
+// ── Month view ──
+function renderMonth() {
+    const y = currentDate.getFullYear(), mo = currentDate.getMonth();
+    const today = toDateStr(new Date());
+    document.getElementById('periodLabel').textContent = `${y} 年 ${mo+1} 月`;
+    document.getElementById('prevBtn').textContent = '‹ 上月';
+    document.getElementById('nextBtn').textContent = '下月 ›';
+
+    const grid = document.getElementById('weekGrid');
+    grid.innerHTML = '';
+    const wrap = document.createElement('div'); wrap.className = 'month-grid';
+
+    // day-of-week header
+    const hrow = document.createElement('div'); hrow.className = 'month-header-row';
+    ['日','一','二','三','四','五','六'].forEach((d,i) => {
+        const c = document.createElement('div');
+        c.className = 'month-header-cell'+(i===0?' sunday':i===6?' saturday':'');
+        c.textContent = d; hrow.appendChild(c);
+    });
+    wrap.appendChild(hrow);
+
+    // calendar cells
+    const firstDay = new Date(y, mo, 1).getDay(); // 0=Sun
+    const daysInMonth = new Date(y, mo+1, 0).getDate();
+    const totalCells = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+
+    let row = null;
+    for (let i = 0; i < totalCells; i++) {
+        if (i % 7 === 0) { row = document.createElement('div'); row.className = 'month-row'; wrap.appendChild(row); }
+        const dayOffset = i - firstDay;
+        const cellDate = new Date(y, mo, 1 + dayOffset);
+        const ds = toDateStr(cellDate);
+        const dow = cellDate.getDay();
+        const isThisMonth = cellDate.getMonth() === mo;
+
+        const cell = document.createElement('div');
+        cell.className = ['month-cell',
+            !isThisMonth?'other-month':'',
+            ds===today?'today-cell':'',
+            dow===0?'sunday':dow===6?'saturday':''
+        ].filter(Boolean).join(' ');
+
+        const dateNum = document.createElement('div');
+        dateNum.className = 'month-date'; dateNum.textContent = cellDate.getDate();
+        cell.appendChild(dateNum);
+
+        // events for this day
+        const dayEvts = events.filter(e => e.date === ds)
+            .sort((a,b) => a.start.localeCompare(b.start));
+        const maxShow = 3;
+        dayEvts.slice(0, maxShow).forEach(ev => {
+            const el = document.createElement('div');
+            el.className = 'month-event';
+            el.style.background = ev.color;
+            el.textContent = `${ev.start} ${ev.name}`;
+            el.onclick = () => openModal(ev.id);
+            cell.appendChild(el);
+        });
+        if (dayEvts.length > maxShow) {
+            const more = document.createElement('div');
+            more.className = 'month-more';
+            more.textContent = `+${dayEvts.length - maxShow} 筆`;
+            more.onclick = () => { currentDate = cellDate; setView('day'); };
+            cell.appendChild(more);
+        }
+        row.appendChild(cell);
+    }
+    grid.appendChild(wrap);
+    renderSidebar();
+}
+
+// ── Shared helpers for time grid ──
+function _renderEventBlocks(col, ds) {
+    const dayEvts = events.filter(e => e.date === ds).sort((a,b) => a.start.localeCompare(b.start));
+    const placed = [];
+    dayEvts.forEach(evt => {
+        const startMin = timeToMin(evt.start), endMin = timeToMin(evt.end);
+        const top = (startMin/30)*SLOT_H;
+        const height = Math.max(((endMin-startMin)/30)*SLOT_H, 24);
+        let colIdx = 0;
+        while (placed.some(p => p.col===colIdx && p.endMin>startMin && p.startMin<endMin)) colIdx++;
+        const concurrent = placed.filter(p => p.endMin>startMin && p.startMin<endMin);
+        const totalCols = concurrent.length>0 ? Math.max(...concurrent.map(p=>p.col))+2 : 1;
+        placed.push({col:colIdx,startMin,endMin});
+        const pct = 100/totalCols;
+        const block = document.createElement('div');
+        block.className = 'event-block';
+        block.style.cssText = `top:${top}px;height:${height}px;background:${evt.color};left:calc(${colIdx*pct}% + 2px);right:calc(${100-(colIdx+1)*pct}% + 2px);`;
+        block.innerHTML = `<div class="eb-time">${evt.start}–${evt.end}</div><div>${evt.name}</div>${evt.location?`<div style="opacity:.8;font-size:10px">📍${evt.location}</div>`:''}`;
+        block.onclick = () => openModal(evt.id);
+        col.appendChild(block);
+    });
+}
+
+function _renderNowLineEl(col) {
+    const now = new Date();
+    const nowMin = now.getHours()*60+now.getMinutes();
+    const line = document.createElement('div');
+    line.className = 'now-line'; line.id = 'nowLine';
+    line.style.top = (nowMin/30*SLOT_H)+'px';
+    line.innerHTML = '<div class="now-dot"></div>';
+    col.appendChild(line);
+}
+
+function renderNowLine() {
+    const line = document.getElementById('nowLine');
+    if (!line) return;
+    const now = new Date();
+    line.style.top = ((now.getHours()*60+now.getMinutes())/30*SLOT_H)+'px';
+}
+
+init();
+</script>
+</body>
+</html>
